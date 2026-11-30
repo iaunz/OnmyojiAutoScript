@@ -567,7 +567,7 @@ class RuleImage(RuleImageMallResourceMixin):
             cv2.destroyAllWindows()
         return result
 
-    def match_mean_color(self, image, color: tuple, bias=10) -> bool:
+    def match_mean_color(self, image, color: tuple, bias=10, roi=None) -> bool:
         """
 
         :param image:
@@ -575,7 +575,7 @@ class RuleImage(RuleImageMallResourceMixin):
         :param bias:
         :return:
         """
-        image = self.corp(image)
+        image = self.corp(image, roi)
         average_color = cv2.mean(image)
         if self.debug_mode:
             logger.info(f'{self.name} average_color: {average_color}')

@@ -417,9 +417,11 @@ class GeneralInvite(BaseTask, GeneralInviteAssets):
             # 首先切换到不同的好友列表
             while index == 0:
                 self.screenshot()
-                if self.appear(self.I_FLAG_1_ON):
+                # Sample only the badge, excluding the desktop template search padding.
+                flag = self.I_FLAG_1_ON
+                if flag.match_mean_color(self.device.image, (227, 193, 153), roi=flag.roi_back):
                     break
-                if self.appear_then_click(self.I_FLAG_1_OFF, interval=1):
+                if self.click(self.I_FLAG_1_OFF, interval=1):
                     continue
             while index == 1:
                 self.screenshot()

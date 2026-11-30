@@ -1,5 +1,6 @@
 import time
 
+from module.base.timer import Timer
 from module.logger import logger
 
 from cached_property import cached_property
@@ -222,8 +223,16 @@ class MoonSea(MoonSeaMap, MoonSeaL101, MoonSeaL102, MoonSeaL103, MoonSeaL104, Mo
                 self.device.stuck_record_add('BATTLE_STATUS_S')
                 continue
         logger.info('Boss battle end')
-        if self.wait_until_appear(self.I_BOSS_SHUTU, wait_time=20):
-            self.ui_click(self.I_BOSS_SHUTU, stop=self.I_MSTART)
+        result_timer = Timer(20).start()
+        while not result_timer.reached():
+            self.screenshot()
+            if self.appear(self.I_MSTART):
+                return True
+            for portrait in (self.I_BOSS_SHUTU, self.I_BOSS_SHUTU2):
+                if self.appear(portrait):
+                    self.ui_click(portrait, stop=self.I_MSTART)
+                    return True
+        logger.warning('Boss result portrait did not appear')
         return True
 
     def select_shikigami_and_confirm(self):
