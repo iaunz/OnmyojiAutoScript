@@ -344,13 +344,14 @@ class LoginHandler(BaseTask, RestartAssets, GameUiAssets, GeneralBuffAssets):
                 not self.appear(self.I_HARVEST_MAIL_COPY):
             return False
         logger.info('Harvest mail')
-        open_timer = Timer(10).start()
+        open_mail_timer = Timer(15).start()
         while 1:
             self.screenshot()
             if any(self.appear(asset) for asset in mail_screens):
                 break
-            if open_timer.reached():
-                raise GameStuckError('Open mail timeout')
+            if open_mail_timer.reached():
+                logger.warning('Harvest mail page did not open within 15 seconds, skip mail harvest')
+                return False
             if self.appear_then_click_multi_scale(self.I_HARVEST_MAIL, interval=1.5, scale_range=(0.8, 1.1)):
                 continue
             if self.appear_then_click(self.I_HARVEST_MAIL_COPY, interval=1.5):

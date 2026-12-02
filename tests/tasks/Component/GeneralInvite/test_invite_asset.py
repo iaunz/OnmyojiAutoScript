@@ -11,8 +11,8 @@ from tasks.Component.GeneralInvite.assets import GeneralInviteAssets
 
 
 @pytest.mark.parametrize('pad', [0, 2])
-@pytest.mark.parametrize('position,expected', [((742, 558), True), ((549, 567), True), ((100, 100), False)])
-def test_cropped_invitation_template_covers_both_dialog_positions(monkeypatch, pad, position, expected):
+@pytest.mark.parametrize('position,expected', [((710, 544), True), ((517, 553), True), ((100, 100), False)])
+def test_invitation_template_covers_both_dialog_positions(monkeypatch, pad, position, expected):
     monkeypatch.setattr(image_module, 'ROI_MATCH_PAD', pad)
     rule = deepcopy(GeneralInviteAssets.I_INVITE_ENSURE)
     template = rule.image
@@ -30,7 +30,7 @@ def test_invitation_metadata_keeps_crop_and_search_region_consistent():
     rows = json.loads(Path('tasks/Component/GeneralInvite/gi/image.json').read_text(encoding='utf-8'))
     row, = [entry for entry in rows if entry['itemName'] == 'invite_ensure']
     with Image.open(rule.file) as template:
-        assert template.size == (68, 32) == tuple(rule.roi_front[2:])
+        assert template.size == (132, 60) == tuple(rule.roi_front[2:])
         template.verify()
     assert tuple(map(int, row['roiFront'].split(','))) == tuple(rule.roi_front)
     assert tuple(map(int, row['roiBack'].split(','))) == tuple(rule.roi_back)

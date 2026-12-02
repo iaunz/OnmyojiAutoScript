@@ -236,7 +236,7 @@ class RuleImage(RuleImageMallResourceMixin):
         self._match_init = False
         self.last_score = -1.0
         self.last_scale = None
-        for cached_name in ('name', 'kp', 'des', 'is_template_match', 'is_sift_flann',
+        for cached_name in ('name', 'mean_color', 'kp', 'des', 'is_template_match', 'is_sift_flann',
                             'is_masked_template_match', 'is_multi_scale_template_match'):
             del_cached_property(self, cached_name)
 
@@ -567,6 +567,10 @@ class RuleImage(RuleImageMallResourceMixin):
             cv2.destroyAllWindows()
         return result
 
+    @cached_property
+    def mean_color(self) -> tuple:
+        return tuple(cv2.mean(self.image)[:3])
+
     def match_mean_color(self, image, color: tuple, bias=10, roi=None) -> bool:
         """
 
@@ -575,10 +579,10 @@ class RuleImage(RuleImageMallResourceMixin):
         :param bias:
         :return:
         """
-        image = self.corp(image, roi)
+        image = self.corp(image, self.roi_front if roi is None else roi)
         average_color = cv2.mean(image)
         if self.debug_mode:
-            logger.info(f'{self.name} average_color: {average_color}')
+            logger.info(f'{self.name} average_color: {average_color}, template: {color}, bias: {bias}')
         for i in range(3):
             if abs(average_color[i] - color[i]) > bias:
                 return False

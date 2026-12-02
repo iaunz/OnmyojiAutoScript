@@ -147,3 +147,13 @@ def test_no_mail_does_not_click(monkeypatch, mail_screens):
 
     assert task.harvest_mail() is False
     assert task.clicks == []
+
+
+def test_unopened_mailbox_skips_harvest_after_fifteen_seconds(monkeypatch, mail_screens):
+    task = MailReplay(monkeypatch, mail_screens, screen='closed', frame_seconds=1)
+    task.appear_multi_scale = lambda *args, **kwargs: True
+    task.appear_then_click_multi_scale = lambda *args, **kwargs: True
+    start = task.now
+    assert task.harvest_mail() is False
+    assert 15 <= task.now - start <= 16
+    assert task.clicks == []
