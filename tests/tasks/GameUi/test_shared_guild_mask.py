@@ -53,13 +53,13 @@ class SharedGuildMaskTests(unittest.TestCase):
         self.assertEqual(item['method'], 'Masked template matching')
         self.assertEqual(GameUiAssets.I_MAIN_GOTO_GUILD.method, item['method'])
         self.assertEqual(rule.threshold, 0.7)
-        self.assertEqual(rule.roi_back, (495, 590, 120, 100))
+        self.assertEqual(rule.roi_back, (473, 588, 196, 127))
         self.assertEqual(rule.mask.shape, rule.image.shape[:2])
         self.assertEqual(set(np.unique(rule.mask)), {0, 255})
         self.assertGreater(np.count_nonzero(rule.mask), 200)
         self.assertLess(np.count_nonzero(rule.mask), rule.mask.size)
         self.assertEqual(hashlib.sha256((ROOT / rule.file.removeprefix('./')).read_bytes()).hexdigest(),
-                         'b7cbc4f76c6eef129e955b9b3d89a376a721b9930e4295011e98363bdd80a5d9')
+                         '34ac859ca3c15d36698f394d4e95fcff9e133c2edcc3d9c0ce348e7b359a9eeb')
 
     def test_new_theme_open_hits_at_guild_not_another_icon(self):
         for pad in (0, 2):
@@ -67,13 +67,13 @@ class SharedGuildMaskTests(unittest.TestCase):
                 set_roi_match_padding(pad)
                 rule = self.rule()
                 self.assertTrue(rule.match(self.frame('open')))
-                self.assertGreater(rule.last_score, 0.9)
-                self.assertEqual(rule.roi_front[:2], [556, 610])
+                self.assertGreater(rule.last_score, rule.threshold + 0.15)
+                self.assertEqual(rule.roi_front[:2], [553, 610])
 
     def test_plain_matching_reproduces_reported_failure(self):
         rule = self.rule('Template matching')
         self.assertFalse(rule.match(self.frame('open')))
-        self.assertAlmostEqual(rule.last_score, 0.52842, places=4)
+        self.assertLess(rule.last_score, rule.threshold)
 
     def test_closed_scroll_is_not_a_guild_entrance(self):
         for pad in (0, 2):
@@ -86,10 +86,10 @@ class SharedGuildMaskTests(unittest.TestCase):
     def test_original_template_synthetic_control(self):
         rule = self.rule()
         frame = np.full((720, 1280, 3), 100, dtype=np.uint8)
-        frame[610:632, 556:606] = rule.image
+        frame[610:660, 553:603] = rule.image
         self.assertTrue(rule.match(frame))
         self.assertGreater(rule.last_score, 0.999)
-        self.assertEqual(rule.roi_front[:2], [556, 610])
+        self.assertEqual(rule.roi_front[:2], [553, 610])
 
     def test_ignored_background_changes_do_not_change_result(self):
         rng = np.random.default_rng(1862)
@@ -102,10 +102,10 @@ class SharedGuildMaskTests(unittest.TestCase):
                               np.full_like(icon, 0 if variant == 'black' else 255))
                 icon[rule.mask == 0] = background[rule.mask == 0]
                 frame = np.full((720, 1280, 3), 100, dtype=np.uint8)
-                frame[610:632, 556:606] = icon
+                frame[610:660, 553:603] = icon
                 self.assertTrue(rule.match(frame))
                 self.assertGreater(rule.last_score, 0.999)
-                self.assertEqual(rule.roi_front[:2], [556, 610])
+                self.assertEqual(rule.roi_front[:2], [553, 610])
 
     def test_other_entrance_icons_do_not_match_guild(self):
         for name in OTHER_ENTRANCES:

@@ -19,9 +19,11 @@ from tasks.OtherWorldTwilight.assets import OtherWorldTwilightAssets
 from tasks.OtherWorldTwilight.page import page_owt
 from tasks.OtherWorldTwilight.config import OtherWorldTwilight
 from tasks.Orochi.config import UserStatus
+from tasks.RichMan.assets import RichManAssets
 
 
-class ScriptTask(GeneralBattle, GeneralInvite, GeneralRoom, GameUi, SwitchSoul, OtherWorldTwilightAssets):
+class ScriptTask(GeneralBattle, GeneralInvite, GeneralRoom, GameUi, SwitchSoul, OtherWorldTwilightAssets,
+                 RichManAssets):
 
     conf: OtherWorldTwilight = None
 
@@ -39,6 +41,9 @@ class ScriptTask(GeneralBattle, GeneralInvite, GeneralRoom, GameUi, SwitchSoul, 
             case UserStatus.MEMBER: success = self.run_member()
             case UserStatus.ALONE: self.run_alone()
             case _: logger.error('Unknown user status')
+        if self.conf.other_world_twilight_config.exchange_soul and self.current_count > 0:
+            self.goto_page(page_owt)
+            self.exchange_soul_once()
         self.goto_page(page_main)
         if success:
             self.set_next_run('OtherWorldTwilight', finish=True, success=True)
@@ -177,6 +182,31 @@ class ScriptTask(GeneralBattle, GeneralInvite, GeneralRoom, GameUi, SwitchSoul, 
                     unknown_page_timer.clear()
                 if current_page is None:
                     sleep(0.5)
+
+    def exchange_soul_once(self) -> bool:
+        """彼世逢魔主页点御魂兑换，按御魂礼盒同款结果界面收取"""
+        if not self.appear(self.I_OWT_SOUL_EXCHANGE):
+            return False
+        self.click(self.I_OWT_SOUL_EXCHANGE, interval=1)
+
+        result_timer = Timer(10).start()
+        saw_result = False
+        insufficient = False
+        while not result_timer.reached():
+            self.screenshot()
+            not_enough = self.appear(self.I_OWT_EXCHANGE_NOT_ENOUGH)
+            if not_enough or self.appear(self.I_UI_REWARD) or self.appear(self.I_SCA_SIX_STAR_BIG):
+                if not saw_result:
+                    result_timer.reset()
+                saw_result = True
+                insufficient = insufficient or not_enough
+                self.click(self.C_SCA_SOULS_GET, interval=1)
+            elif saw_result:
+                if insufficient:
+                    logger.info('Insufficient currency for soul exchange')
+                return not insufficient
+        logger.warning('Timed out waiting for soul exchange result or dismissal')
+        return False
 
     def is_room_dead(self) -> bool:
         # 如果在探索界面或者是出现在组队界面，那就是可能房间死了
