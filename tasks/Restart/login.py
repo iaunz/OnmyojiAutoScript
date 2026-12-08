@@ -79,6 +79,9 @@ class LoginHandler(BaseTask, RestartAssets, GameUiAssets, GeneralBuffAssets):
             # https://github.com/runhey/OnmyojiAutoScript/pull/1761
             if not self.device.check_screen_size_sample():
                 continue
+            if self.appear(self.I_UPDATE_BACKGROUND):
+                self.click(self.I_UPDATE_BACKGROUND, interval=2)
+                continue
             self._burst()
 
             # 取消继续战斗

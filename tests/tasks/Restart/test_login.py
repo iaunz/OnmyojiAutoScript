@@ -121,6 +121,24 @@ def test_direct_courtyard_entry_does_not_wait_for_character_selection(monkeypatc
     assert task.now - task.clicks[0][2] < 3
 
 
+def test_engine_update_blocks_underlying_login_until_popup_closes(monkeypatch):
+    def next_screen(task):
+        if task.frames <= 6:
+            return [task.I_UPDATE_LATER, task.I_UPDATE_BACKGROUND, *task.login_screen()]
+        if task.frames == 7:
+            return task.login_screen()
+        return task.courtyard()
+
+    task = LoginReplay(monkeypatch, next_screen)
+    assert task._app_handle_login() is True
+    assert [name for name, _, _ in task.clicks] == [
+        task.I_UPDATE_BACKGROUND.name, task.I_UPDATE_BACKGROUND.name,
+        task.O_LOGIN_ENTER_GAME_ORIGIN.name,
+    ]
+    assert task.clicks[1][2] - task.clicks[0][2] >= 2
+    assert task.clicks[2][1] == 7
+
+
 def test_16_plus_login_clicks_only_when_the_button_is_visible(monkeypatch):
     def next_screen(task):
         if task.clicks:
