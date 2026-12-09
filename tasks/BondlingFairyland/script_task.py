@@ -9,7 +9,7 @@ from cached_property import cached_property
 from datetime import datetime
 from datetime import timedelta, time
 from module.base.timer import Timer
-from module.exception import TaskEnd
+from module.exception import GameStuckError, TaskEnd
 from module.logger import logger
 from tasks.BondlingFairyland.assets import BondlingFairylandAssets
 from tasks.BondlingFairyland.battle import BondlingBattle
@@ -724,20 +724,25 @@ class ScriptTask(GameUi, GeneralInvite, GeneralRoom, BondlingBattle, SwitchSoul,
         :return: 如果五个球满了 就返回False。如果进入战斗不出现点击按钮那就是返回True
         """
         count = 0
-        while 1:
+        rally_timeout = Timer(15)
+        while True:
             self.screenshot()
-            if count >= 3:
-                return False
-            if not self.appear(self.I_BF_SEARSH):
-                return True
+            rally_visible = self.appear(self.I_RALLY_LATER)
+            if rally_visible:
+                if rally_timeout.start().reached():
+                    raise GameStuckError('Rally confirmation did not close')
+            else:
+                rally_timeout.clear()
+                if not self.appear(self.I_BF_SEARSH):
+                    return True
+                if count >= 3:
+                    return False
             if self.appear_then_click(self.I_UI_CONFIRM, interval=1):
                 continue
             if self.appear_then_click(self.I_UI_CONFIRM_SAMLL, interval=1):
                 continue
-            if self.appear_then_click(self.I_BF_SEARSH, interval=2):
+            if not rally_visible and self.appear_then_click(self.I_BF_SEARSH, interval=2):
                 count += 1
-                continue
-        return False
 
     def check_then_accept(self) -> bool:
         """

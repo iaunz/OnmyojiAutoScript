@@ -2,6 +2,7 @@
 # @author runhey
 # github https://github.com/runhey
 from datetime import datetime, timedelta, time
+from time import sleep
 import random  # type: ignore
 from typing import Callable
 from module.atom.click import RuleClick
@@ -229,16 +230,21 @@ class ScriptTask(GameUi, GeneralBattle, HeroTestAssets, SwitchSoul):
         return True
 
     def check_art_war_card(self) -> bool:
-        """兵藏秘境/梦虚秘境 看看门票是否足够"""
-        self.screenshot()
-        cu = self.O_ART_WAR_CARD.ocr(image=self.device.image)
-        if cu[0] >= 1:
-            logger.info("Art war card is enough")
-            return True
-        cu = self.O_ART_WAR_CARD_PLUS.ocr(image=self.device.image)
-        if cu >= 1:
-            logger.info("Art war card is not enough, but plus card is enough")
-            return True
+        """兵藏秘境/梦虚秘境 看看门票是否足够
+
+        门票 OCR 是单帧识别，容易把 "42/50" 读成 "42" 而被当成没票，
+        所以识别失败时重试两次（共三次），都失败才认定门票不足
+        """
+        for attempt in range(3):
+            if attempt:
+                sleep(1)
+            self.screenshot()
+            if self.O_ART_WAR_CARD.ocr(image=self.device.image)[0] >= 1:
+                logger.info("Art war card is enough")
+                return True
+            if self.O_ART_WAR_CARD_PLUS.ocr(image=self.device.image) >= 1:
+                logger.info("Art war card is not enough, but plus card is enough")
+                return True
         logger.warning("Art war card is not enough")
         return False
 
