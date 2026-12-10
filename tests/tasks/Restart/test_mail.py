@@ -12,6 +12,16 @@ from module.exception import GameStuckError
 from tasks.Restart.login import LoginHandler
 
 
+@pytest.mark.parametrize('overlay', ['I_UI_SHARE', 'I_UI_BACK_GRAY'])
+def test_overlay_after_opening_mail_returns_to_harvest(overlay):
+    task = object.__new__(LoginHandler)
+    visible = [task.I_HARVEST_MAIL_COPY]
+    task.appear = lambda asset: any(asset is item for item in visible)
+    task.appear_multi_scale = lambda *args, **kwargs: False
+    task.screenshot = lambda: visible.extend([getattr(task, overlay), task.I_READ_ALL_MAIL])
+    assert task.harvest_mail() is False
+
+
 @pytest.fixture
 def mail_screens():
     screens = {}

@@ -26,6 +26,7 @@ def replay_search(frames):
 
     task.screenshot.side_effect = screenshot
     task.appear.side_effect = visible.__contains__
+    task.click.side_effect = click
     task.appear_then_click.side_effect = click
     return task, clicks
 
@@ -36,17 +37,17 @@ def test_rally_after_last_search_click():
     search = task.I_BF_SEARSH
     rally = task.I_RALLY_LATER
     confirm = task.I_UI_CONFIRM_SAMLL
-    frames.extend([[search]] * 3 + [[search, rally], [rally, confirm], []])
+    frames.extend([[search]] * 5 + [[search, rally], [rally, confirm], []])
     assert script_task.ScriptTask.click_search(task)
-    assert clicks == [search] * 3 + [confirm]
+    assert clicks == [search] * 5 + [rally, rally]
 
 
-def test_search_stays_visible_after_three_clicks():
+def test_search_stays_visible_after_five_clicks():
     frames = []
     task, clicks = replay_search(frames)
-    frames.extend([[task.I_BF_SEARSH]] * 4)
+    frames.extend([[task.I_BF_SEARSH]] * 6)
     assert not script_task.ScriptTask.click_search(task)
-    assert clicks == [task.I_BF_SEARSH] * 3
+    assert clicks == [task.I_BF_SEARSH] * 5
 
 
 def test_stuck_rally_uses_recovery(monkeypatch):
@@ -56,4 +57,4 @@ def test_stuck_rally_uses_recovery(monkeypatch):
     monkeypatch.setattr(script_task.Timer, 'reached', Mock(side_effect=[False, True]))
     with pytest.raises(GameStuckError, match='Rally'):
         script_task.ScriptTask.click_search(task)
-    assert clicks == []
+    assert clicks == [task.I_RALLY_LATER]

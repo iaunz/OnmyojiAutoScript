@@ -8,6 +8,7 @@ from module.logger import logger
 from tasks.Restart.assets import RestartAssets
 from tasks.Restart.login_screen import LOGIN_SCREEN
 from tasks.GameUi.assets import GameUiAssets
+from tasks.Component.SwitchAccount.assets import SwitchAccountAssets
 from tasks.Component.GeneralBuff.assets import GeneralBuffAssets
 from tasks.base_task import BaseTask
 import time
@@ -231,6 +232,21 @@ class LoginHandler(BaseTask, RestartAssets, GameUiAssets, GeneralBuffAssets):
                 continue
             self._burst()
 
+            # 插画遮挡整个页面，返回操作冷却时也要跳过背景按钮。
+            if self.appear(self.I_UI_SHARE):
+                if self.appear(self.I_UI_SHARE, interval=0.5):
+                    logger.info('Close illustration popup')
+                    if self.device.is_desktop:
+                        self.device.click(x=80, y=60)
+                    else:
+                        self.device.adb_shell(['input', 'keyevent', '4'])
+                timer_harvest.reset()
+                continue
+            if self.appear(self.I_UI_BACK_GRAY):
+                self.click(self.I_UI_BACK_GRAY, interval=2)
+                timer_harvest.reset()
+                continue
+
             # 点击'获得奖励'
             if self.ui_reward_appear_click():
                 timer_harvest.reset()
@@ -340,16 +356,25 @@ class LoginHandler(BaseTask, RestartAssets, GameUiAssets, GeneralBuffAssets):
         self.character = character
         self.O_LOGIN_SPECIFIC_SERVE.keyword = character
 
+    def _mail_obscured(self) -> bool:
+        return (self.appear(self.I_UI_SHARE) or self.appear(self.I_UI_BACK_GRAY)
+                or self.appear(SwitchAccountAssets.I_SA_USER_CENTER_PROFILE)
+                or self.appear(SwitchAccountAssets.I_SA_SWITCH_ACCOUNT_BTN))
+
     def harvest_mail(self) -> bool:
         mail_screens = (self.I_READ_ALL_MAIL, self.I_HARVEST_MAIL_CONFIRM, self.I_MAIL_REWARD)
         if not any(self.appear(asset) for asset in mail_screens) and \
                 not self.appear_multi_scale(self.I_HARVEST_MAIL, scale_range=(0.8, 1.1)) and \
                 not self.appear(self.I_HARVEST_MAIL_COPY):
             return False
+        if self._mail_obscured():
+            return False
         logger.info('Harvest mail')
         open_mail_timer = Timer(15).start()
         while 1:
             self.screenshot()
+            if self._mail_obscured():
+                return False
             if any(self.appear(asset) for asset in mail_screens):
                 break
             if open_mail_timer.reached():
@@ -367,6 +392,8 @@ class LoginHandler(BaseTask, RestartAssets, GameUiAssets, GeneralBuffAssets):
             self.screenshot()
             if timeout_timer.reached():
                 raise GameStuckError('Harvest mail timeout')
+            if self._mail_obscured():
+                return False
 
             # 弹窗后面的按钮仍然能匹配；点击间隔未到时也不能操作背景。
             if self.appear(self.I_MAIL_REWARD):

@@ -302,7 +302,7 @@ class Script:
             future (datetime):
 
         Returns:
-            bool: True if wait finished, False if config changed.
+            bool: True if wait finished, False if the schedule needs reloading.
         """
         future = future + timedelta(seconds=1)
         self.config.start_watching()
@@ -318,6 +318,16 @@ class Script:
             time.sleep(5)
 
             if self.config.should_reload():
+                return False
+            now = datetime.now()
+            if now > future:
+                return True
+            # 自身调用 task_call() 不触发文件重载。休息期间仍遵循原有唤醒时间。
+            if self.anti_ban_guard.wake_time(now, self.config.script.anti_ban) is not None:
+                continue
+            self.config.update_scheduler()
+            if self.config.pending_task:
+                logger.info('Task due while waiting: break wait_until')
                 return False
 
     def get_next_task(self) -> str:

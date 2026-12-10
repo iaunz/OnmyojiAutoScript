@@ -56,6 +56,24 @@ def scheduler(monkeypatch):
     return script, clock, task, events
 
 
+@pytest.mark.parametrize('resting', [False, True])
+def test_due_task_interrupts_only_normal_wait(scheduler, monkeypatch, resting):
+    script, clock, task, _ = scheduler
+    script.config.start_watching = Mock()
+    script.config.should_reload = Mock(return_value=False)
+    script.config.pending_task = []
+    script.config.update_scheduler = Mock(side_effect=lambda: script.config.pending_task.append(task))
+    script.config.script.anti_ban = AntiBan(enable=resting, sleep_start=time(2), sleep_end=time(4))
+
+    def advance(seconds):
+        clock.now += timedelta(seconds=seconds)
+
+    monkeypatch.setattr(script_module.time, 'sleep', advance)
+    start = clock.now
+    assert script_module.Script.wait_until(script, start + timedelta(seconds=9)) is resting
+    assert clock.now == start + timedelta(seconds=15 if resting else 5)
+
+
 @pytest.mark.parametrize('method', list(WhenTaskQueueEmpty))
 @pytest.mark.parametrize('trigger', ['sleep_window', 'active_limit'])
 def test_anti_ban_finishes_using_selected_action_before_waiting(scheduler, method, trigger):

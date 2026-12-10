@@ -727,21 +727,21 @@ class ScriptTask(GameUi, GeneralInvite, GeneralRoom, BondlingBattle, SwitchSoul,
         rally_timeout = Timer(15)
         while True:
             self.screenshot()
-            rally_visible = self.appear(self.I_RALLY_LATER)
-            if rally_visible:
+            if self.appear(self.I_RALLY_LATER):
                 if rally_timeout.start().reached():
                     raise GameStuckError('Rally confirmation did not close')
-            else:
-                rally_timeout.clear()
-                if not self.appear(self.I_BF_SEARSH):
-                    return True
-                if count >= 3:
-                    return False
+                self.click(self.I_RALLY_LATER, interval=1)
+                continue
+            rally_timeout.clear()
+            if not self.appear(self.I_BF_SEARSH):
+                return True
+            if count >= 5:
+                return False
             if self.appear_then_click(self.I_UI_CONFIRM, interval=1):
                 continue
             if self.appear_then_click(self.I_UI_CONFIRM_SAMLL, interval=1):
                 continue
-            if not rally_visible and self.appear_then_click(self.I_BF_SEARSH, interval=2):
+            if self.appear_then_click(self.I_BF_SEARSH, interval=2):
                 count += 1
 
     def check_then_accept(self) -> bool:
