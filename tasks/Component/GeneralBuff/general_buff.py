@@ -7,8 +7,11 @@ import cv2
 import numpy as np
 
 from tasks.Component.GeneralBuff.assets import GeneralBuffAssets
+from tasks.Component.SwitchAccount.assets import SwitchAccountAssets
 from module.atom.ocr import RuleOcr
 from module.atom.image import RuleImage
+from module.base.timer import Timer
+from module.exception import GameStuckError
 from tasks.base_task import BaseTask
 from module.logger import logger
 
@@ -16,25 +19,23 @@ from module.logger import logger
 class GeneralBuff(BaseTask, GeneralBuffAssets):
 
     def open_buff(self):
-        """
-        打开buff的总界面
-        :return:
-        """
+        """打开加成面板并滚动到觉醒加成可见。"""
         logger.info('Open buff')
-        while 1:
+        timeout = Timer(15).start()
+        while True:
             self.screenshot()
-            if self.appear(self.I_CLOUD):
-                break
-            if self.appear_then_click(self.I_BUFF_1, interval=2):
-                continue
-
-        check_image = self.I_AWAKE
-        while 1:
-            self.screenshot()
-            if self.appear(check_image):
-                break
-
-            self.swipe(self.S_BUFF_UP, interval=2)
+            if timeout.reached():
+                raise GameStuckError('Buff panel did not become ready within 15 seconds')
+            # 设置弹窗可能在点击加成后才出现，关闭期间不能操作背后的按钮。
+            if self.appear(SwitchAccountAssets.I_SA_USER_CENTER_PROFILE):
+                if self.appear_then_click(self.I_UI_BACK_RED, interval=2):
+                    logger.info('Closing profile settings blocking the buff panel')
+            elif not self.appear(self.I_CLOUD):
+                self.appear_then_click(self.I_BUFF_1, interval=2)
+            elif self.appear(self.I_AWAKE):
+                return
+            else:
+                self.swipe(self.S_BUFF_UP, interval=2)
 
     def close_buff(self):
         """

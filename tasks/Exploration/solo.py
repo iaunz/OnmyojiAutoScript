@@ -9,6 +9,7 @@ from module.logger import logger
 from module.base.timer import Timer
 
 from tasks.Component.GeneralInvite.config_invite import InviteConfig, InviteNumber, FindMode
+from tasks.Component.SwitchAccount.assets import SwitchAccountAssets
 from tasks.Exploration.base import BaseExploration, UpType, Scene
 from tasks.Exploration.config import ChooseRarity, AutoRotate, UserStatus
 
@@ -527,15 +528,15 @@ class ScriptTask(SoloExploration):
         while 1:
             self.screenshot()
             scene = self.get_current_scene()
-            if random_click_cnt >= 2:
+            if scene != Scene.UNKNOWN or random_click_cnt >= 2:
                 break
-            if scene == Scene.UNKNOWN:
+            # 庭院不属于探索场景，左上角随机点击可能打开头像设置，直接交给导航处理。
+            if (self.appear(self.I_CHECK_MAIN) or self.appear(self.I_BUFF_1)
+                    or self.appear(SwitchAccountAssets.I_SA_USER_CENTER_PROFILE)):
+                break
+            if self.click(self.C_SAFE_RANDOM, interval=1.5):
+                random_click_cnt += 1
                 logger.warning('Unknown scene, random click')
-                if self.click(self.C_SAFE_RANDOM, interval=1.5):
-                    random_click_cnt += 1
-                continue
-            else:
-                break
 
         if scene == Scene.UNKNOWN:
             self.pre_process()
