@@ -1,8 +1,5 @@
-import time
-
 from module.logger import logger
 from module.atom.click import RuleClick
-from module.exception import GameStuckError
 
 from cached_property import cached_property
 from datetime import datetime, timedelta
@@ -192,38 +189,6 @@ class MoonSea(MoonSeaMap, MoonSeaL101, MoonSeaL102, MoonSeaL103, MoonSeaL104, Mo
                 logger.info('Click lock Boss Team')
                 continue
 
-    def _dismiss_six_realms_reward_popup(self):
-        """Dismiss the Six Realms reward overlay without clicking reward items."""
-        for attempt in range(1, 4):
-            self.screenshot()
-            if not self.appear(self.I_UI_REWARD, threshold=0.6):
-                logger.info('Six Realms reward popup dismissed')
-                return
-            logger.info(f'Dismiss Six Realms reward popup, attempt {attempt}/3')
-            self.click(self.C_SIX_REALMS_REWARD_DISMISS, interval=0.8)
-            time.sleep(0.4)
-
-        self.screenshot()
-        if self.appear(self.I_UI_REWARD, threshold=0.6):
-            raise GameStuckError('Cannot dismiss Six Realms reward popup after 3 clicks')
-
-    def _claim_six_realms_reward(self, click_target):
-        """Click a Six Realms reward action, then dismiss its reward overlay safely."""
-        deadline = time.monotonic() + 8
-        click_count = 0
-        while time.monotonic() < deadline:
-            self.screenshot()
-            if self.appear(self.I_UI_REWARD, threshold=0.6):
-                self._dismiss_six_realms_reward_popup()
-                return
-            if click_count >= 3:
-                break
-            if self.appear_then_click(click_target, interval=1):
-                click_count += 1
-            else:
-                time.sleep(0.2)
-        raise GameStuckError('Six Realms reward action did not open the reward popup')
-
     def boss_battle(self) -> bool:
         logger.hr('Boss Battle')
         self.ui_click_until_disappear(self.I_BOSS_FIRE, interval=1)
@@ -239,12 +204,13 @@ class MoonSea(MoonSeaMap, MoonSeaL101, MoonSeaL102, MoonSeaL103, MoonSeaL104, Mo
                 self.ui_click_until_disappear(self.I_BOSS_BATTLE_GIVEUP, interval=1)
                 continue
 
-            if self.appear(self.I_BOSS_USE_DOUBLE, interval=1):
-                # 双倍奖励
+            if self.appear_then_click(self.I_BOSS_USE_DOUBLE, interval=1):
                 logger.info('Double reward')
-                self._claim_six_realms_reward(self.I_BOSS_USE_DOUBLE)
-            if self.appear(self.I_UI_REWARD, threshold=0.6):
-                self._dismiss_six_realms_reward_popup()
+                continue
+            if self.appear_then_click(
+                    self.I_UI_REWARD,
+                    action=self.C_SIX_REALMS_REWARD_DISMISS,
+                    threshold=0.6):
                 continue
             if self.appear_then_click(self.I_BOSS_GET_EXP, interval=1):
                 logger.info('Get EXP')
