@@ -4,7 +4,7 @@
 from queue import Queue
 from multiprocessing import Process
 
-from module.logger import logger
+from module.logger import configure_script_streams, logger
 
 
 class ScriptProcess(Process):
@@ -39,6 +39,7 @@ class ScriptProcess(Process):
         run
         :return:
         """
+        configure_script_streams()
         self.start_log()
         try:
             from script import Script

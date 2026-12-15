@@ -16,6 +16,16 @@ from rich.rule import Rule
 from typing import Callable, List
 
 
+def configure_script_streams():
+    """Use UTF-8 in child processes, including when the system code page differs."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding='utf-8')
+        except (AttributeError, ValueError, OSError):
+            # GUI processes may have missing, redirected or closed streams.
+            continue
+
+
 def cleanup_logs(log_dir: str = "./log", keep_days: int = 14):
     """删除 log_dir 下所有早于 keep_days 的文件夹和文件"""
     log_path = Path(log_dir)

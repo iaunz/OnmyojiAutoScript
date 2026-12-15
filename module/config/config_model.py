@@ -304,20 +304,14 @@ class ConfigModel(ConfigBase):
             logger.warning(f'{task} is no inexistence')
             return {}
 
-        def extract_groups(sch):
-            # 从schema 中提取未解析的group的数据
-            # properties = properties_groups(sch)
-            results = {}
-            properties = {}
-            for key, value in sch["properties"].items():
-                if 'items' in value:
-                    properties[key] = re.search(r"/([^/]+)$", value['items']['$ref']).group(1)
-                else:
-                    properties[key] = re.search(r"/([^/]+)$", value['$ref']).group(1)
-
-            for key, value in properties.items():
-                results[key] = sch["$defs"][value]
-            return results
+        def resolve_schema(field, definitions):
+            # Pydantic may wrap a reference in allOf when a field has metadata.
+            for part in (field, *field.get('allOf', [])):
+                if '$ref' in part:
+                    return definitions[part['$ref'].rsplit('/', 1)[-1]]
+                if 'enum' in part:
+                    return part
+            return field
 
         def merge_value(groups, jsons, definitions) -> list[dict]:
             # 将 groups的参数，同导出的json一起合并, 用于前端显示
@@ -335,17 +329,19 @@ class ConfigModel(ConfigBase):
                 item["default"] = value["default"]
                 item["value"] = jsons[key] if key in jsons else value["default"]
                 item["type"] = value["type"] if "type" in value else "enum"
-                if '$ref' in value:  # list
-                    enum_key = re.search(r"/([^/]+)$", value['$ref']).group(1)
-                    item["enumEnum"] = definitions[enum_key]["enum"]
-                # if 'allOf' in value:
-                #     enum_key = re.search(r"/([^/]+)$", value['allOf'][0]['$ref']).group(1)
-                #     item["enumEnum"] = definitions[enum_key]["enum"]
+                choices = resolve_schema(value, definitions).get('enum')
+                if choices is not None:
+                    item["type"] = "enum"
+                    item["enumEnum"] = choices
                 result.append(item)
             return result
 
         schema = task.model_json_schema()
-        groups = extract_groups(schema)
+        definitions = schema.get("$defs", {})
+        groups = {
+            key: resolve_schema(field.get('items', field), definitions)
+            for key, field in schema["properties"].items()
+        }
         groups_value = groups.copy()
 
         result: dict[str, list] = {}
@@ -354,7 +350,7 @@ class ConfigModel(ConfigBase):
                 for group_name in groups.keys():
                     if group_name in key:
                         groups_value[key] = groups[group_name]
-            result[key] = merge_value(groups_value[key], value, schema["$defs"])
+            result[key] = merge_value(groups_value[key], value, definitions)
 
         return result
 

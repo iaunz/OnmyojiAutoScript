@@ -8,7 +8,7 @@ import multiprocessing
 from asyncio import QueueEmpty, CancelledError, sleep
 from enum import Enum
 
-from module.logger import logger
+from module.logger import configure_script_streams, logger
 from module.server.config_manager import ConfigManager
 from module.server.script_websocket import ScriptWSManager
 
@@ -121,6 +121,8 @@ class ScriptProcess(ScriptWSManager):
 
 
 def func(config: str, state_queue: multiprocessing.Queue, log_pipe_in) -> None:
+    configure_script_streams()
+
     def signal_handler(signum, frame):
         logger.info(f'Script {config} received signal {signum}, exiting gracefully')
         log_pipe_in.close()
