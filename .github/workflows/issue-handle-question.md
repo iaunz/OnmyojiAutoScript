@@ -206,6 +206,10 @@ timeout-minutes: 15
 - 使用 `add_comment` 发布评论
 - 基于代码分析提供回答和帮助
 
+### 标签调用格式（必须遵守）
+- 调用 `add_labels` 时，`labels` 只传纯标签名字符串数组（如 `["info-needed"]`），不要传对象，也不要附带 `suggest`、`rationale`、`confidence` 字段
+- 带上 `suggest: true` 的标签只会被记录为“建议”，不会真正添加到 issue 上，导致标签丢失
+
 ### 不可以做
 - 直接联系用户（私信、@、邮件等）
 - 关闭 issue
