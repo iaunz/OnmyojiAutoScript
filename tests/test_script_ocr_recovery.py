@@ -13,6 +13,7 @@ from module.exception import GameOcrError, TaskEnd
 def test_ocr_error_runs_restart_even_when_scheduled_restart_is_disabled(
         monkeypatch, save_fails, restart_enabled):
     script = object.__new__(script_module.Script)
+    script._emulator_down = False
     script.instance_guard = None
     script._try_acquire_queue_token = Mock(return_value=True)
     script.device = SimpleNamespace(screenshot=Mock())

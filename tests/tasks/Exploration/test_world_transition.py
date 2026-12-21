@@ -52,6 +52,20 @@ def test_world_check_yields_unready_frames_without_clicking(frame):
     assert task.clicks == []
 
 
+@pytest.mark.parametrize('next_frame, reads', [
+    ('I_CHECK_EXPLORATION', 4), ('I_E_EXPLORATION_CLICK', 1), ('I_E_SETTINGS_BUTTON', 1),
+])
+def test_ticket_ocr_retries_only_on_world_map(monkeypatch, next_frame, reads):
+    task = SceneReplay(('I_CHECK_EXPLORATION',), *[(next_frame,)] * 3)
+    task.screenshot()
+    task.device.image = object()
+    task.O_REALM_RAID_NUMBER = Mock()
+    task.O_REALM_RAID_NUMBER.ocr.return_value = (0, 0, 0)
+    monkeypatch.setattr('tasks.Exploration.base.time.sleep', lambda _: None)
+    task.activate_realm_raid(SimpleNamespace(scrolls_enable=True, scrolls_threshold=0), None)
+    assert task.O_REALM_RAID_NUMBER.ocr.call_count == reads
+
+
 def test_hidden_world_panel_can_be_opened_when_its_marker_is_not_visible():
     task = SceneReplay(('I_EXP_ARROW_LEFT',), ('I_EXP_ARROW_LEFT',),
                        ('I_CHECK_EXPLORATION', 'I_EXP_ARROW_RIGHT'))

@@ -70,6 +70,7 @@ def test_force_restart_existing_or_absent_window(exists, stop_ok):
 @pytest.mark.parametrize('command', ['Restart', 'RealmRaid'])
 def test_missing_prescreenshot_allows_only_restart_to_execute(monkeypatch, command):
     script = object.__new__(script_module.Script)
+    script._emulator_down = False
     script.instance_guard = None
     script._try_acquire_queue_token = Mock(return_value=True)
     script.device = SimpleNamespace(screenshot=Mock(side_effect=GameNotRunningError('closed')))

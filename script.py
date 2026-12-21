@@ -435,6 +435,18 @@ class Script:
             return timedelta(0)
         return timedelta(hours=value.hour, minutes=value.minute, seconds=value.second)
 
+    def _wake_emulator_if_needed(self) -> None:
+        """Start a simulator OAS previously shut down, then rebuild its ADB device."""
+        if not self._emulator_down:
+            return
+
+        logger.info("Emulator is down; start it before connecting to ADB")
+        # Desktop clients relaunch during Device initialization.
+        if not self.device.is_desktop and self.device.emulator_start() is False:
+            raise RequestHumanTakeover('Failed to start emulator after idle shutdown')
+        self.device = Device(self.config)
+        self._emulator_down = False
+
     def _wait_until_with_emulator_preheat(self, next_run: datetime) -> bool:
         """Wait until next_run; if emulator is down, preheat startup before next task."""
         if not self._emulator_down:
@@ -456,8 +468,7 @@ class Script:
             logger.info("Wake emulator before next task")
             if not self._try_acquire_queue_token():
                 return False
-            self.device = Device(self.config)
-            self._emulator_down = False
+            self._wake_emulator_if_needed()
 
         if wake_time < next_run:
             return self.wait_until(next_run)
@@ -582,6 +593,10 @@ class Script:
             return False
 
         try:
+            # A config reload or other scheduler interruption may make a due task
+            # run before the planned preheat time. Never touch ADB while OAS knows
+            # it shut the simulator down; wake it first.
+            self._wake_emulator_if_needed()
             try:
                 self.device.screenshot()
             except GameNotRunningError:
@@ -722,11 +737,8 @@ class Script:
                 del_cached_property(self, 'config')
                 continue
 
-            if self._emulator_down:
-                self.device = Device(self.config)
-                self._emulator_down = False
-            else:
-                _ = self.device
+            self._wake_emulator_if_needed()
+            _ = self.device
 
             # 桌面模式：客户端刚被自动拉起时停在登录页（_desktop_login_done=False），
             # 此时 app_is_running() 返回 False。若下一个任务是 gameplay，先强制走 Restart

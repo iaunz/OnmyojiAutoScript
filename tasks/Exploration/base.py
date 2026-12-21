@@ -359,10 +359,19 @@ class BaseExploration(GameUi, GeneralBattle, GeneralRoom, GeneralInvite, Replace
         # 判断是否开启突破票检测
         if not con_scrolls.scrolls_enable:
             return
-        if self.appear(self.I_E_EXPLORATION_CLICK) and self.appear(self.I_EXP_CREATE_TEAM):
-            cu, res, total = self.O_REALM_RAID_NUMBER1.ocr(self.device.image)
+        # 重试期间也可能切到章节入口，只有世界地图的票数位置可信。
+        for retry in range(4):
+            if retry:
+                time.sleep(0.3)
+                self.screenshot()
+            if self.appear(self.I_E_EXPLORATION_CLICK) or self._in_chapter():
+                return
+            cu, _, total = self.O_REALM_RAID_NUMBER.ocr(self.device.image)
+            if total > 0 and 0 <= cu <= total:
+                break
         else:
-            cu, res, total = self.O_REALM_RAID_NUMBER.ocr(self.device.image)
+            logger.warning("Realm raid threshold OCR failed after 3 retries; skip this check")
+            return
         # 判断突破票数量
         if cu < con_scrolls.scrolls_threshold:
             return

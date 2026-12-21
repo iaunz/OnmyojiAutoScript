@@ -544,6 +544,8 @@ class Connection(ConnectionAttr):
         """
         # Disconnect offline device before connecting
         for device in self.list_device():
+            if device.serial != serial:
+                continue
             if device.status == 'offline':
                 logger.warning(f'Device {serial} is offline, disconnect it before connecting')
                 self.adb_disconnect(serial)
@@ -583,8 +585,8 @@ class Connection(ConnectionAttr):
                 raise EmulatorNotRunningError
 
         # Failed to connect
-        logger.warning(f'Failed to connect {serial} after 3 trial, assume connected')
-        self.detect_device()
+        logger.warning(f'Failed to connect {serial} after 3 attempts, checking devices')
+        self.detect_device(connect_failed=True)
         return False
 
     @Config.when(DEVICE_OVER_HTTP=True)
@@ -773,7 +775,7 @@ class Connection(ConnectionAttr):
                                 '它们会劫持电脑上所有的网络连接，包括Alas与模拟器之间的本地连接。')
         return SelectedGrids(devices)
 
-    def detect_device(self):
+    def detect_device(self, connect_failed=False):
         """
         Find available devices
         If serial=='auto' and only 1 device detected, use it
@@ -865,7 +867,7 @@ class Connection(ConnectionAttr):
                 raise RequestHumanTakeover
             elif available.count == 1:
                 logger.info(f'Auto device detection found only one device, using it')
-                self.serial = devices[0].serial
+                self.serial = available[0].serial
                 del_cached_property(self, 'adb')
             else:
                 logger.critical('Multiple devices found, auto device detection cannot decide which to choose, '
@@ -874,6 +876,7 @@ class Connection(ConnectionAttr):
 
         # Handle LDPlayer
         # LDPlayer serial jumps between `127.0.0.1:5555+{X}` and `emulator-5554+{X}`
+        original_serial = self.serial
         port_serial, emu_serial = get_serial_pair(self.serial)
         if port_serial and emu_serial:
             # Might be LDPlayer, check connected devices
@@ -899,6 +902,16 @@ class Connection(ConnectionAttr):
                     logger.info(f'Current serial {self.serial} not found but paired device {emu_serial} found. '
                                 f'Using serial: {emu_serial}')
                     self.serial = emu_serial
+
+        if self.serial != original_serial:
+            del_cached_property(self, 'adb')
+        # TCP devices can be running before the first adb connect. Only launch
+        # after a failed connection or for an absent emulator-* alias.
+        if (self.serial.startswith('emulator-') or (connect_failed and self.is_emulator)):
+            target = devices.select(serial=self.serial).first_or_none()
+            if (target is None or target.status == 'offline') and getattr(self, 'emulator_instance', None) is not None:
+                logger.warning(f'Configured emulator {self.serial} is not connected, starting it')
+                raise EmulatorNotRunningError
 
     @retry
     def list_package(self, show_log=True):

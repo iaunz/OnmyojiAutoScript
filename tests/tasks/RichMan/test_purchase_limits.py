@@ -56,3 +56,12 @@ def test_guild_store_leaves_after_eight_actual_swipes(monkeypatch):
     monkeypatch.setattr('tasks.RichMan.guild.time.sleep', lambda _: None)
     task.execute_guild(SimpleNamespace(enable=True, mystery_amulet=True, black_daruma_scrap=False, skin_ticket=False))
     assert task.device.swipe.call_count == 8
+
+
+def test_guild_scrap_stops_after_five_actual_clicks():
+    task = object.__new__(Guild)
+    task.screenshot = Mock()
+    task.appear = Mock(return_value=False)
+    task.appear_then_click = Mock(side_effect=[True, False] * 4 + [True])
+    assert not task.buy_one(task.I_GUILD_SCRAP, task.I_GUILD_CHECK_SCRAP, max_start_clicks=5)
+    assert task.appear_then_click.call_count == 9
