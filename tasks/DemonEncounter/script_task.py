@@ -235,6 +235,10 @@ class ScriptTask(GameUi, GeneralBattle, DemonEncounterAssets, SwitchSoul):
                 logger.info('Boss battle failed, waiting for 2 seconds...')
                 sleep(2)
                 continue
+            # 没赶上准备按钮(如自动准备)时会直接到结算页, 不处理会一直等到卡死重启
+            if self.appear(self.I_DE_WIN) or self.appear(self.I_REWARD):
+                self.battle_wait(random_click_swipt_enable=False)
+                continue
             if self.appear(self.I_PREPARE_HIGHLIGHT):
                 if preset_switched:
                     self.run_general_battle()
