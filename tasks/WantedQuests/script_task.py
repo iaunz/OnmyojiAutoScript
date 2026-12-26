@@ -242,6 +242,12 @@ class ScriptTask(WQExplore, SecretScriptTask, WantedQuestsAssets):
         self.ui_click_until_smt_disappear(self.I_UI_BACK_RED, stop=self.I_WQ_TRACE_ONE_CHECK_OPENED,
                                           interval=1.5)
 
+    def _skip_mission(self):
+        # 取消追踪不会关闭详情，返回悬赏列表前先收起弹窗。
+        self.ui_click(self.I_TRACE_TRUE, self.I_TRACE_FALSE)
+        self.ui_click_until_smt_disappear(self.I_UI_BACK_RED, stop=self.I_WQ_TRACE_ONE_CHECK_OPENED,
+                                          interval=1.5)
+
     def execute_mission(self, ocr, num_want: int, num_challenge: int):
         """
 
@@ -315,15 +321,14 @@ class ScriptTask(WQExplore, SecretScriptTask, WantedQuestsAssets):
         if not self.appear(self.I_GOTO_1):
             # 如果没有出现 '前往'按钮， 那就是这个可能是神秘任务但是没有解锁
             logger.warning('This is a secret mission but not unlock')
-            self.ui_click(self.I_TRACE_TRUE, self.I_TRACE_FALSE)
+            self._skip_mission()
             return False
         # 跳过不想打的
         monster_name = self.O_WQ_MONSTER_TYPE.detect_text(self.device.image)
         # 识别串可能带前缀动词(如需要击败/击杀), 用子串包含匹配而非整串相等
         if any(name in monster_name for name in self.unwanted_boss_name_list):
-            #
             logger.warning(f'unwanted {monster_name}')
-            self.ui_click(self.I_TRACE_TRUE, self.I_TRACE_FALSE)
+            self._skip_mission()
             return False
 
         info_wq_list = []
@@ -334,7 +339,7 @@ class ScriptTask(WQExplore, SecretScriptTask, WantedQuestsAssets):
         info_wq_list = [item for item in info_wq_list if item not in self.want_strategy_excluding]
         if not info_wq_list:
             logger.warning('No wanted quests can be challenged')
-            self.ui_click(self.I_TRACE_TRUE, self.I_TRACE_FALSE)
+            self._skip_mission()
             return False
         # sort
         info_wq_list.sort(key=lambda x: x[0])
