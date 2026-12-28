@@ -17,6 +17,7 @@ from tasks.Component.GeneralBattle.battle_wait import battle_wait_strategy
 
 from module.logger import logger
 from module.exception import GameOcrError, TaskEnd
+from module.ocr.sub_ocr import correct_digit_text
 from module.atom.image_grid import ImageGrid
 from module.atom.image import RuleImage
 from module.atom.click import RuleClick
@@ -291,16 +292,13 @@ class ScriptTask(GeneralBattle, GameUi, SwitchSoul, RealmRaidAssets):
             return True
         return False
 
-    def check_ticket(self, base: int=0) -> bool:
-        """
-        检查是不是有票， 检查这个票是否大于等于基准
-        :param base:
-        :return:
-        """
+    def check_ticket(self, base: int = 0) -> bool:
+        """有票且达到基准才继续，连续识别失败按失败间隔重试。"""
         if base < 0 or base > 30:
             logger.warning(f'It is not a valid base {base}')
             base = 0
-        # 初次识别失败后，每隔一秒重新截图，最多重试十次。
+        previous_low = None
+        uncertain_reads = 0
         for retry in range(self.TICKET_OCR_RETRIES + 1):
             if retry:
                 time.sleep(1)
@@ -308,19 +306,27 @@ class ScriptTask(GeneralBattle, GameUi, SwitchSoul, RealmRaidAssets):
             if self.reward_detect_click(False):
                 logger.info('Claim raid reward before reading tickets')
             elif self.is_realm_raid_page():
-                cu, res, total = self.O_NUMBER.ocr(self.device.image)
-                # DigitCounter 识别失败会返回 (0, 0, 0)，不能当作没票。
+                text, (cu, res, total) = self._read_ticket_count(self.device.image)
                 if total == 30 and 0 <= cu <= total and cu + res == total:
-                    if cu == 0:
-                        logger.warning('Execute raid failed, no ticket')
+                    if cu > 0 and cu >= base:
+                        return True
+                    if previous_low == cu:
+                        logger.info(f'Not enough raid tickets: {cu}/{total}, base: {base}')
                         return False
-                    if cu < base:
-                        logger.warning('Execute raid failed, ticket is not enough')
-                        return False
-                    return True
-                logger.warning(f'Invalid raid ticket OCR: {(cu, res, total)}')
+                    previous_low = cu
+                else:
+                    previous_low = None
+                    logger.warning(f'Invalid raid ticket OCR: {text!r}')
+                # 有文字但格式或低票数不稳定时稍后复查，持续空白或页面丢失则走重启恢复。
+                if text.strip():
+                    uncertain_reads += 1
+                    if uncertain_reads >= 3:
+                        self.defer_ticket_check('Unable to confirm raid tickets')
+                    continue
             else:
                 logger.warning('Not on the realm raid page; cannot read tickets')
+            previous_low = None
+            uncertain_reads = 0
             logger.warning(f'Raid ticket recognition failed (retry {retry}/{self.TICKET_OCR_RETRIES})')
 
         logger.error('Raid ticket recognition exhausted; saving screenshot to log/screenshots')
@@ -334,6 +340,10 @@ class ScriptTask(GeneralBattle, GameUi, SwitchSoul, RealmRaidAssets):
         return (not self.is_in_real_battle(False)
                 and self.appear(self.I_CHECK_REALM_RAID)
                 and self.appear(self.I_BACK_RED))
+
+    def _read_ticket_count(self, image):
+        text = self.O_NUMBER.ocr_single_line(image, raw=True)
+        return text, self.O_NUMBER.ocr_str_digit_counter(correct_digit_text(text))
 
     @cached_property
     def order_medal(self) -> ImageGrid:

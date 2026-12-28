@@ -7,6 +7,8 @@ import script
 from module.device.connection import Connection
 from module.exception import EmulatorNotRunningError, RequestHumanTakeover
 from module.map.map_grids import SelectedGrids
+from tasks.Script.config_device import Device as DeviceConfig
+from tasks.Script.config_desktop import Desktop
 
 
 def test_tcp_emulator_gets_a_connection_attempt_before_restart():
@@ -41,12 +43,13 @@ def test_startup_ignores_other_devices_and_accepts_paired_serial():
 def test_interrupted_preheat_wakes_only_once_before_task(monkeypatch, desktop):
     runner = object.__new__(script.Script)
     runner._emulator_down = True
-    runner.config = object()
+    runner.config = SimpleNamespace(script=SimpleNamespace(device=DeviceConfig(), desktop=Desktop(enable=desktop)))
     events = Mock()
     runner.device = SimpleNamespace(is_desktop=desktop, emulator_start=events.start)
     monkeypatch.setattr(script, 'Device', events.rebuild)
     runner._wake_emulator_if_needed()
     runner._wake_emulator_if_needed()
+    assert runner._connected_target == runner._device_target(runner.config)
     assert events.mock_calls == ([] if desktop else [call.start()]) + [call.rebuild(runner.config)]
     assert not runner._emulator_down
 

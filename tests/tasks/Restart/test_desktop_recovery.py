@@ -79,7 +79,7 @@ def test_missing_prescreenshot_allows_only_restart_to_execute(monkeypatch, comma
     run = Mock(side_effect=TaskEnd)
     loader = Mock(return_value=SimpleNamespace(ScriptTask=lambda **kw: SimpleNamespace(run=run)))
     monkeypatch.setattr(script_module, 'load_module', loader)
-    assert script.run(command) is True
+    assert script.run(command) is (command == 'Restart')
     assert run.call_count == int(command == 'Restart')
     assert script.config.task_call.call_count == int(command != 'Restart')
 

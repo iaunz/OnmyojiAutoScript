@@ -33,7 +33,8 @@ def ticket_replay(frames):
     task.appear = Mock(side_effect=appear)
     task.appear_then_click = Mock(side_effect=appear)
     task.wait_until_appear = Mock(side_effect=AssertionError('Unbounded page wait'))
-    task.O_NUMBER = SimpleNamespace(ocr=Mock(side_effect=lambda image: image.reading))
+    task._read_ticket_count = Mock(side_effect=lambda image: (
+        '' if image.reading == (0, 0, 0) else f'{image.reading[0]}/{image.reading[2]}', image.reading))
     task.O_TEXT = SimpleNamespace(ocr=Mock(side_effect=AssertionError('Unbounded text wait')))
     return task
 
@@ -55,10 +56,11 @@ def sleep(monkeypatch):
     ((1, 29, 30), 31, True),
 ])
 def test_valid_ticket_count_controls_empty_and_minimum(reading, base, expected, sleep):
-    task = ticket_replay([frame(reading)])
+    frames = 1 if expected else 2
+    task = ticket_replay([frame(reading) for _ in range(frames)])
     assert task.check_ticket(base) is expected
-    assert task.screenshot.call_count == 1
-    sleep.assert_not_called()
+    assert task.screenshot.call_count == frames
+    assert sleep.call_args_list == [call(1)] * (frames - 1)
     task.device.save_screenshot.assert_not_called()
 
 
@@ -69,7 +71,7 @@ def test_invalid_ocr_retries_with_a_new_frame(invalid, sleep):
     first, second = frame(invalid), frame()
     task = ticket_replay([first, second])
     assert task.check_ticket() is True
-    assert task.O_NUMBER.ocr.call_args_list == [call(first), call(second)]
+    assert task._read_ticket_count.call_args_list == [call(first), call(second)]
     sleep.assert_called_once_with(1)
     task.device.save_screenshot.assert_not_called()
 
@@ -90,7 +92,7 @@ def test_exhausted_retries_save_last_failed_frame_and_raise_restart_error(sleep,
         task.device.save_screenshot.side_effect = OSError('Disk unavailable')
     with pytest.raises(GameOcrError, match='after 10 retries'):
         task.check_ticket()
-    assert task.screenshot.call_count == task.O_NUMBER.ocr.call_count == 11
+    assert task.screenshot.call_count == task._read_ticket_count.call_count == 11
     assert sleep.call_args_list == [call(1)] * 10
     assert task.device.image is frames[-1]
     task.device.save_screenshot.assert_called_once_with(genre='realm_raid_ticket_ocr', interval=0)
@@ -101,7 +103,7 @@ def test_wrong_screen_does_not_read_tickets_or_click_rewards(page, battle, sleep
     first, second = frame((0, 30, 30), page=page, battle=battle), frame()
     task = ticket_replay([first, second])
     assert task.check_ticket() is True
-    task.O_NUMBER.ocr.assert_called_once_with(second)
+    task._read_ticket_count.assert_called_once_with(second)
     sleep.assert_called_once_with(1)
 
 
@@ -110,7 +112,7 @@ def test_persistent_wrong_screen_uses_the_same_bounded_recovery(battle, sleep):
     task = ticket_replay([frame(page=False, battle=battle) for _ in range(11)])
     with pytest.raises(GameOcrError):
         task.check_ticket()
-    task.O_NUMBER.ocr.assert_not_called()
+    task._read_ticket_count.assert_not_called()
     assert task.screenshot.call_count == 11
     assert sleep.call_args_list == [call(1)] * 10
     assert task.device.save_screenshot.call_count == 1
@@ -120,7 +122,7 @@ def test_reward_is_claimed_even_when_it_covers_the_page_anchor(sleep):
     reward, ready = frame(page=False, reward=True), frame()
     task = ticket_replay([reward, ready])
     assert task.check_ticket() is True
-    task.O_NUMBER.ocr.assert_called_once_with(ready)
+    task._read_ticket_count.assert_called_once_with(ready)
     sleep.assert_called_once_with(1)
 
 
@@ -141,4 +143,4 @@ def test_reward_detection_does_not_wait_for_banner_text_to_disappear(sleep):
 def test_legacy_ticket_check_uses_the_same_recovery(sleep):
     task = ticket_replay([frame((0, 0, 0)), frame()])
     assert task.is_ticket() is True
-    assert task.O_NUMBER.ocr.call_count == 2
+    assert task._read_ticket_count.call_count == 2

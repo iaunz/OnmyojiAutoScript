@@ -6,6 +6,8 @@ import pytest
 
 import script as script_module
 from module.config import anti_ban as anti_ban_module
+from tasks.Script.config_device import Device as DeviceConfig
+from tasks.Script.config_desktop import Desktop
 from tasks.Script.config_antiban import AntiBan
 from tasks.Script.config_optimization import Optimization, WhenTaskQueueEmpty
 
@@ -30,6 +32,8 @@ def scheduler(monkeypatch):
     script.config = SimpleNamespace(
         script=SimpleNamespace(
             anti_ban=AntiBan(enable=True),
+            device=DeviceConfig(),
+            desktop=Desktop(),
             optimization=Optimization(
                 close_game_wait_duration=time(12),
                 close_emulator_wait_duration=time(0, 1),
@@ -39,6 +43,7 @@ def scheduler(monkeypatch):
     )
     script._try_acquire_queue_token = Mock(return_value=True)
     script.device = Mock()
+    script._connected_target = script._device_target(script.config)
     script.run = Mock(return_value=True)
     script._wait_until_with_emulator_preheat = Mock(return_value=True)
 
@@ -117,7 +122,7 @@ def test_anti_ban_waits_for_running_task_to_finish(scheduler, monkeypatch, metho
     script.is_first_task = False
     script.failure_record = {}
     script.config.model = SimpleNamespace(running_task='')
-    script.config.script.device = SimpleNamespace(run_background_only=True)
+    script.config.script.device.run_background_only = True
     script.config.script.optimization.when_task_queue_empty = method
     script.device.is_desktop = False
     if trigger == 'active_limit':

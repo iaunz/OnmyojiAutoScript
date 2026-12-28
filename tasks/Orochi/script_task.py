@@ -282,6 +282,8 @@ class ScriptTask(GeneralBattle, GeneralInvite, GeneralBuff, GeneralRoom, GameUi,
 
         while 1:
             self.screenshot()
+            if self.close_time_luck_popup():
+                continue
 
             # 检查猫咪奖励
             if self.appear_then_click(self.I_PET_PRESENT, action=self.C_WIN_3, interval=1):
@@ -300,6 +302,8 @@ class ScriptTask(GeneralBattle, GeneralInvite, GeneralBuff, GeneralRoom, GameUi,
             # 点击挑战
             while 1:
                 self.screenshot()
+                if self.close_time_luck_popup():
+                    continue
                 if self.appear_then_click(self.I_OROCHI_FIRE, interval=1):
                     pass
 
@@ -409,6 +413,22 @@ class ScriptTask(GeneralBattle, GeneralInvite, GeneralBuff, GeneralRoom, GameUi,
                 return True
         return False
 
+    _next_time_luck_click = 0.0
+
+    def close_time_luck_popup(self) -> bool:
+        """
+        周末「时运加成」御魂自选弹窗：识别标题后点击“点击屏幕继续”。
+        """
+        if not self.appear(self.I_TIME_LUCK):
+            return False
+        # 只限制点击频率，弹窗消失前一直拦截下层的挑战和领奖操作。
+        now = monotonic()
+        if now >= self._next_time_luck_click:
+            self.device.click(*self.C_TIME_LUCK_CONTINUE.coord(), control_name=self.I_TIME_LUCK.name)
+            self._next_time_luck_click = now + 1
+            logger.info('Close weekend time-luck popup')
+        return True
+
     def battle_wait(self, random_click_swipt_enable: bool) -> bool:
         """
         重写战斗等待
@@ -428,6 +448,8 @@ class ScriptTask(GeneralBattle, GeneralInvite, GeneralBuff, GeneralRoom, GameUi,
         previous_battle_seconds = None
         while 1:
             self.screenshot()
+            if self.close_time_luck_popup():
+                continue
             now = monotonic()
             if now >= next_clock_check:
                 next_clock_check = now + 10
@@ -455,6 +477,8 @@ class ScriptTask(GeneralBattle, GeneralInvite, GeneralBuff, GeneralRoom, GameUi,
                     continue
                 while 1:
                     self.screenshot()
+                    if self.close_time_luck_popup():
+                        continue
                     # 处理御魂溢出
                     if self.appear_then_click(self.I_OVER_GHOST):
                         continue
@@ -471,6 +495,8 @@ class ScriptTask(GeneralBattle, GeneralInvite, GeneralBuff, GeneralRoom, GameUi,
                 appear_greed_ghost = self.appear(self.I_GREED_GHOST)
                 while 1:
                     self.screenshot()
+                    if self.close_time_luck_popup():
+                        continue
                     # 处理御魂溢出
                     if self.appear_then_click(self.I_OVER_GHOST):
                         continue
