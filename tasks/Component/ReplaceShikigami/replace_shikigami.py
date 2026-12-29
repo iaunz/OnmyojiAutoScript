@@ -78,11 +78,11 @@ class ReplaceShikigami(BaseTask, ReplaceShikigamiAssets):
                 self.appear_then_click(self.I_RS_LEVEL_MAX, interval=0.5)
         logger.info('Unset all shikigami max lv')
 
-    def set_shikigami(self, shikigami_order: int = 7, stop_image: RuleImage = None):
+    def set_shikigami(self, shikigami_order: int = 7, stop_image: RuleImage | list[RuleImage] = None):
         """
         要求在式神育成的界面
         选择式神 1-7
-        :param stop_image:  结束的图片，如果不出现就结束
+        :param stop_image: 空位标记，首次截图中可见的任一标记消失后结束选择
         :param shikigami_order:
         :return:
         """
@@ -99,6 +99,9 @@ class ReplaceShikigami(BaseTask, ReplaceShikigamiAssets):
         start_time = time.time()   # 记录起始时间
         click_interval_timer = Timer(1.5).start()  # 点击选择式神间隔
         clicked = False
+        markers = stop_image if isinstance(stop_image, list) else [stop_image]
+        empty_slots = None
+
         while 1:
             # ——1. 先做超时检查——
             if time.time() - start_time > TIMEOUT_SEC:
@@ -110,7 +113,12 @@ class ReplaceShikigami(BaseTask, ReplaceShikigamiAssets):
             
             self.screenshot()
 
-            if not self.appear(stop_image):
+            if empty_slots is None:
+                empty_slots = [marker for marker in markers if self.appear(marker)]
+                if not empty_slots:
+                    logger.info('No empty slot left before selection')
+                    return
+            elif not all(self.appear(slot) for slot in empty_slots):
                 break
 
             if self.appear_then_click(self.I_U_CONFIRM_SMALL, interval=0.5):

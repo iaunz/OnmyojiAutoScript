@@ -482,16 +482,10 @@ class ScriptTask(GameUi, ReplaceShikigami, KekkaiUtilizeAssets):
                 continue
         logger.info('Enter friend realm')
 
-        # 判断好友的有两个位置还是一个坑位
-        stop_image = None
+        # 两个位置都可能单独空出。切换式神分类后再确认哪些位置仍可用。
+        slots = [self.I_U_ADD_1, self.I_U_ADD_2]
         self.screenshot()
-        if self.appear(self.I_U_ADD_1):  # 右侧第一个有（无论左侧有没有）
-            logger.info('Right side has one')
-            stop_image = self.I_U_ADD_1
-        elif self.appear(self.I_U_ADD_2) and not self.appear(self.I_U_ADD_1):  # 右侧第二个有 但是最左边的没有，这表示只留有一个坑位
-            logger.info('Right side has two')
-            stop_image = self.I_U_ADD_2
-        if not stop_image:
+        if not any(self.appear(slot) for slot in slots):
             # 没有坑位可能是其他人的手速太快了抢占了
             self.save_image(content='没有坑位了', wait_time=0, push_flag=False, image_type='png')
             logger.warning('没有坑位可能是其他人的手速太快了抢占了')
@@ -499,7 +493,7 @@ class ScriptTask(GameUi, ReplaceShikigami, KekkaiUtilizeAssets):
         # 切换式神的类型
         self.switch_shikigami_class(shikigami_class)
         # 上式神
-        self.set_shikigami(shikigami_order, stop_image)
+        self.set_shikigami(shikigami_order, slots)
         return True
 
     def _select_optimal_resource_card(self):
