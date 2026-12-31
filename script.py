@@ -381,6 +381,9 @@ class Script:
             del_cached_property(self, 'device')
             self._connected_target = None
             self._emulator_down = False
+        elif 'device' in self.__dict__:
+            # 复用设备时也要读取本轮任务和最新的操作节奏设置。
+            self.device.config = self.config
 
     def _try_acquire_queue_token(self) -> bool:
         """

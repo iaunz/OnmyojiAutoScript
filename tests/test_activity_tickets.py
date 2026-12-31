@@ -112,7 +112,7 @@ class ActivityTicketTests(unittest.TestCase):
         del task.wait_until_appear  # 走实际等待和截图逻辑。
         task.conf.general_climb.random_sleep = task.conf.daily_training.random_sleep = False
         task.conf.general_climb.active_souls_clean = task.conf.daily_training.active_souls_clean = False
-        task.ui_click = task.ui_clicks = task.switch_soul = Mock()
+        task.ui_click, task.ui_clicks, task.switch_soul = Mock(), Mock(), Mock()
         task.lock_team = Mock()
         task.ocr_appear = Mock(return_value=visible)
         task.appear_then_click = task.ui_reward_appear_click = Mock(return_value=False)
@@ -155,6 +155,11 @@ class ActivityTicketTests(unittest.TestCase):
             with self.subTest(task=name):
                 task, read = self.run_activity(kind, mode, True, '1,200', '0', '0')
                 task.start_battle.assert_called_once()
+                if kind is Activity:
+                    task.ui_clicks.assert_called_once_with(
+                        [task.I_TO_BATTLE_MAIN], stop=task.I_CHECK_BATTLE_MAIN, interval=1)
+                    task.ui_click.assert_not_called()
+                    task.switch_soul.assert_called_once_with(task.I_BATTLE_MAIN_TO_RECORDS, task.I_CHECK_BATTLE_MAIN)
                 self.assertEqual(read.call_count, 3)
                 self.assertEqual(task.goto_page.call_count, 2)
                 task.set_next_run.assert_called_once_with(task=name, success=True)

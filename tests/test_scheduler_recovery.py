@@ -193,6 +193,8 @@ class SchedulerRecoveryTests(unittest.TestCase):
                     # task_delay 可先原地刷新配置，这时旧配置也已经指向新设备。
                     self.config.script = updated.script
                     scheduler._reload_config()
+                    if serial == 'A':
+                        self.assertIs(self.device.config, updated)
                     scheduler._wake_emulator_if_needed()
                 if serial == 'A':
                     self.device.emulator_start.assert_called_once()
